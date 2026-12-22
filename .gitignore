@@ -1,0 +1,34 @@
+# Build outputs and caches
+build/
+*.o
+*.d
+*.a
+*.dSYM/
+__pycache__/
+*.py[cod]
+.venv/
+
+# Light lab session logs
+lightlab/logs/
+lightlab/bin/
+
+# Editor and OS files
+*.tmp
+*.swp
+*~
+.DS_Store
+.vscode/
+.idea/
+
+# Never commit: camera captures, vendor firmware dumps, credentials
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.mp4
+*.mov
+*.bin
+.env
+.env.*
+*.pem
+*.key

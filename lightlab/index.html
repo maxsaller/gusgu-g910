@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>light lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 14px/1.4 system-ui, -apple-system, sans-serif; margin: 12px; color: #111; background: #fafafa; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  h2 { font-size: 14px; margin: 0 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 10px; }
+  section { background: #fff; border: 1px solid #ccc; padding: 8px 10px; }
+  .wide { grid-column: 1 / -1; }
+  button { font: inherit; padding: 3px 8px; margin: 2px 2px 2px 0; }
+  button:disabled { cursor: not-allowed; }
+  input[type=number] { width: 6em; font: inherit; }
+  select, input[type=text] { font: inherit; }
+  video { width: 100%; max-width: 640px; background: #222; display: block; }
+  .row { margin: 4px 0; }
+  .small { font-size: 12px; color: #555; }
+  .mono { font-family: ui-monospace, Menlo, monospace; }
+  #topbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 8px; }
+  #busy { color: #b60; font-weight: bold; visibility: hidden; }
+  #error { background: #fdd; border: 1px solid #c33; padding: 6px 8px; margin-bottom: 8px; display: none; }
+  #downpanel { background: #fdd; border: 2px solid #c33; padding: 8px 10px; margin-bottom: 8px; display: none; }
+  #downpanel .title { font-weight: bold; margin-bottom: 4px; }
+  #downpanel .detail { font-size: 12px; margin-top: 4px; }
+  #blocknote { background: #ffe9b3; border: 1px solid #c80; padding: 6px 8px; margin-bottom: 8px; display: none; }
+  .badge { padding: 1px 6px; border: 1px solid #888; }
+  .sim { background: #def; }
+  .real { background: #fed; }
+  .st-running { background: #fcc; border-color: #c33; }
+  .st-stopped { background: #cfc; border-color: #3a3; }
+  .st-unknown { background: #fe9; border-color: #c80; }
+  .st-settling { background: #def; border-color: #69c; }
+  #regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; }
+  .reg { border: 1px solid #ccc; padding: 2px 4px; }
+  .reg .n { font-size: 11px; color: #555; display: block; }
+  .reg .v { font-family: ui-monospace, Menlo, monospace; }
+  .reg.extra { color: #999; background: #f3f3f3; }
+  .reg.diff { border-color: #d70; }
+  .reg.diff .v { color: #b50; }
+  .reg.chg { background: #ff9; }
+  .reg.chg .v { font-weight: bold; }
+  .reg.stale .v { font-style: italic; opacity: .6; }
+  table { border-collapse: collapse; font-size: 12px; }
+  td, th { border: 1px solid #ccc; padding: 1px 5px; text-align: right; }
+  th { background: #eee; }
+  #log { height: 260px; overflow-y: auto; background: #111; color: #ddd; padding: 4px 6px; font: 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+  #log .bad { color: #f88; }
+  #log .note { color: #8cf; }
+  #log .evt { color: #cc8; }
+  #dutyval { font-weight: bold; }
+  #reasons { font-size: 12px; color: #833; margin: 4px 0; }
+  #reasons div { margin: 1px 0; }
+  #refusal { font-size: 12px; color: #a30; margin: 2px 0; }
+  #streamline { margin: 6px 0; padding: 3px 6px; border: 1px solid #888; font-size: 12px; }
+  #blackout { background: #fde2c8; border: 2px solid #c60; padding: 8px 10px; margin-bottom: 8px; display: none; }
+  #blackout .title { font-weight: bold; margin-bottom: 3px; }
+  #applybox { border: 1px solid #c80; background: #fff8e8; padding: 6px 8px; margin: 8px 0; display: none; }
+  #applysteps { margin: 4px 0 0 18px; padding: 0; font-size: 12px; }
+  #applysteps li { margin: 1px 0; color: #888; }
+  #applysteps li.active { color: #111; font-weight: bold; }
+  #applysteps li.done { color: #2a6e2a; }
+  #applysteps li.fail { color: #b00; font-weight: bold; }
+  #regage { font-size: 12px; margin: 2px 0; }
+  #regage.old { color: #a30; }
+</style>
+</head>
+<body>
+<h1>light lab <span class="small">GUSGU G910 ring light diagnostics</span></h1>
+<div id="topbar">
+  <span id="simbadge" class="badge">?</span>
+  <span>mode: <b id="mode">?</b></span>
+  <span>channel: <b id="channel">?</b></span>
+  <span>cold: <b id="coldblk">?</b></span>
+  <span>warm: <b id="warmblk">?</b></span>
+  <span>rest: <b id="rest">?</b></span>
+  <span>duty: <b id="curduty">?</b></span>
+  <span>block: <b id="blockval">?</b></span>
+  <span id="busy">busy...</span>
+  <span class="small">log file: <span id="logfile" class="mono">?</span></span>
+</div>
+
+<div id="downpanel">
+  <div class="title" id="downtitle"></div>
+  <div id="downtext"></div>
+  <div class="detail mono" id="downdetail"></div>
+  <div class="row">
+    <button id="reconnect">Reconnect</button>
+    <span id="reconnectmsg" class="small"></span>
+  </div>
+</div>
+
+<div id="blackout">
+  <div class="title" id="blackouttitle"></div>
+  <div id="blackouttext"></div>
+  <div class="small" id="blackoutwhy"></div>
+</div>
+
+<div id="blocknote">
+  <span id="blocktext"></span>
+  <button id="blockrefresh">Refresh</button>
+</div>
+
+<div id="error">
+  <span id="errtext"></span>
+  <button id="errclose">Dismiss</button>
+</div>
+
+<div class="grid">
+  <section>
+    <h2>Video</h2>
+    <div class="row">
+      <select id="cam"><option value="">(default camera)</option></select>
+      <select id="res">
+        <option value="640x480">640x480</option>
+        <option value="1280x720" selected>1280x720</option>
+        <option value="1920x1080">1920x1080</option>
+      </select>
+    </div>
+    <div class="row">
+      <button id="vstart">Start stream</button>
+      <button id="vstop" disabled>Stop stream</button>
+      <span id="vinfo" class="small"></span>
+    </div>
+    <div id="streamline" class="st-unknown">
+      <b>Camera video (effective):</b> <span id="streamstate">?</span>
+      <div id="streamwhy" class="small"></div>
+      <div id="streamdetail" class="small mono"></div>
+    </div>
+    <div id="applybox">
+      <h2>Apply light change (video is on)</h2>
+      <div class="small">No light command is sent while video runs. This stops the video, waits until the camera is idle,
+        sends the change, and (only if ticked) starts the video again.</div>
+      <div class="row">
+        Target
+        <select id="aptarget">
+          <option value="off">Off</option>
+          <option value="dim" selected>Cold on, dim at duty</option>
+          <option value="bright">Cold on, bright</option>
+          <option value="warmdim">Warm on, dim at duty</option>
+          <option value="warm">Warm on, bright</option>
+        </select>
+        <input type="number" id="apduty" min="1" max="98" step="1" value="30">
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="aprestart"> restart video afterwards</label>
+        <span class="small">(off by default: it is not known yet whether the light survives a video start/stop)</span>
+      </div>
+      <div class="row">
+        <button id="apgo">Apply light change</button>
+        <span id="apmsg" class="small"></span>
+      </div>
+      <ol id="applysteps"></ol>
+    </div>
+    <video id="video" autoplay muted playsinline></video>
+    <div class="small">Starting or stopping the video may change the light (firmware path); it is not known yet. While video runs
+      nothing is sent to the camera and the register readout is the last value read before the video started.
+      After the video stops, the registers are read once.</div>
+  </section>
+
+  <section>
+    <h2>Cold</h2>
+    <div class="row">
+      <button id="coldondim">Cold on (dim)</button>
+      <button id="coldonbright">Cold on bright</button>
+      <button id="coldpwm">PWM mode</button>
+      <button id="coldbright">Bright mode</button>
+      <button id="off">Off</button>
+    </div>
+
+    <h2 style="margin-top:12px">Warm</h2>
+    <div class="row">
+      <button id="warmondim">Warm on (dim)</button>
+      <button id="warmonbright">Warm on bright</button>
+      <button id="warmpwm">Warm PWM mode</button>
+      <button id="warmbright">Warm bright mode</button>
+      <button id="warmoff">Warm off</button>
+      <span class="small">"Warm on (dim)" uses the target duty below</span>
+    </div>
+    <div id="reasons"></div>
+    <div class="row">
+      Target duty (<span id="dutychan">cold</span>) <span id="dutyval" class="mono"></span>
+      <input type="range" id="slider" min="1" max="98" value="30" style="width: 55%; vertical-align: middle;">
+    </div>
+    <div class="row">
+      <button class="nudge" data-d="-5">-5</button>
+      <button class="nudge" data-d="-1">-1</button>
+      <input type="number" id="dutynum" min="1" max="98" step="1" value="30">
+      <button class="nudge" data-d="1">+1</button>
+      <button class="nudge" data-d="5">+5</button>
+    </div>
+    <div class="small" id="dutynote"></div>
+    <div id="refusal"></div>
+    <div class="row">
+      Write method
+      <select id="how">
+        <option value="fast">plain (fast)</option>
+        <option value="checked">checked</option>
+        <option value="bracketed">bracketed</option>
+      </select>
+      <span class="small">live while the light is in PWM mode (at most 10 writes/s, latest value wins)</span>
+    </div>
+    <div class="small">The slider is the <i>target duty</i>, shared by both channels. In PWM mode it is written live to the
+      channel that is in PWM mode (named in the label); otherwise it is only the duty that <i>Cold on (dim)</i> or
+      <i>Warm on (dim)</i> switches the light on at. 98 (0x62) is the top of the PWM range; 100% is Bright mode.
+      (99 equals the period register and is refused.)</div>
+
+    <h2 style="margin-top:12px">Ramp</h2>
+    <div class="row">
+      from <input type="number" id="rfrom" min="1" max="98" value="1">
+      to <input type="number" id="rto" min="1" max="98" value="98">
+      ms <input type="number" id="rms" min="0" max="600000" value="5000" style="width:7em">
+      step <input type="number" id="rstep" min="1" max="97" value="1" style="width:4em">
+    </div>
+    <div class="row">
+      <button id="rstart">Start ramp</button>
+      <button id="rstop">Stop</button>
+      <span id="rprog" class="mono small"></span>
+      <span class="small">(ramp needs PWM mode; it does not switch the light on)</span>
+    </div>
+
+    <h2 style="margin-top:12px">PWM output (read-only)</h2>
+    <div class="row">
+      samples <input type="number" id="sn" min="1" max="5000" value="500" style="width:6em">
+      <button id="sample">Sample 0x2c8d</button>
+      <span id="sres" class="mono small"></span>
+    </div>
+    <div class="small">Reads 0x2c8d repeatedly (~4.5 ms each, no writes). Bit 3 is the cold PWM output: the share of
+      samples with it high should match duty/100. If it does at a duty where the light looks off, the PWM is running
+      and the dropout is in the LED driver. Interrupts a running ramp.</div>
+
+    <div id="simbox" style="display:none">
+      <h2 style="margin-top:12px">Simulation only</h2>
+      <div class="row">
+        <button id="simcycle" class="small">Sim: button cycle</button>
+        <button id="simreplug" class="small">Sim: replug (cold-boot)</button>
+        <span class="small">button cycle = the user tapping the ring-light button through to off; replug works only while the helper is down</span>
+      </div>
+      <div class="row">
+        Another app's video:
+        <button class="simos small" data-s="running">running</button>
+        <button class="simos small" data-s="idle">idle</button>
+        <button class="simos small" data-s="error">query error (unknown)</button>
+        <span class="small">sets the simulated OS camera state (what the OS watcher sees)</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Registers</h2>
+    <div class="row">
+      <button id="refresh">Refresh</button>
+      <span class="small">(interrupts a running ramp; not available while video runs)</span>
+      <span id="regnote" class="small"></span>
+    </div>
+    <div id="regage">not read yet</div>
+    <div id="regs"></div>
+    <div class="small" style="margin-top:4px">
+      <span class="reg chg" style="padding:0 4px">yellow</span> changed since previous read;
+      <span class="reg diff" style="padding:0 4px">orange</span> differs from resting value;
+      grey = read-only extras.
+    </div>
+  </section>
+
+  <section>
+    <h2>Timing (last command)</h2>
+    <div id="timing" class="small">no command yet</div>
+    <div id="rampsum" class="small mono"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Log</h2>
+    <div id="log"></div>
+    <div class="row">
+      <button id="copylog">Copy log</button>
+      <input type="text" id="note" size="50" maxlength="500" placeholder="note, e.g. flicker at 7">
+      <button id="addnote">Add note</button>
+      <span id="copystat" class="small"></span>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const MAIN = ["2050","204c","2c80","2c81","2c82","2c83","2c84","2c85","2c86","2c87","2c88","2c89","2c8a","2c8b","2c8c","2c05"];
+const EXTRA = ["2c8d","2c90","2c93","2c9a","20ff","2040"];
+let REST = {"2050":0,"204c":0,"2c80":0,"2c81":4,"2c82":0,"2c83":0,"2c84":0x63,"2c85":0,"2c86":0,"2c87":0,
+              "2c88":0,"2c89":0,"2c8a":0x42,"2c8b":0,"2c8c":0,"2c05":1,"2c90":0,"2c93":0};
+const DUTY_MAX = 98;
+const HEARTBEAT_MS = 3000;
+const DUTY_MIN_INTERVAL_MS = 100;
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  regs: {}, prev: {}, changed: {}, fresh: {}, stale: false, busy: 0, stream: null, rampPoll: null,
+  streamIntent: false,      // this page has asked for, or holds, the camera stream
+  helperRunning: null,      // null = not known yet
+  helperExit: null, helperError: null, helperReady: null,
+  can: null, block: null, sim: false,
+  view: null,               // the server's effective stream view (null = not heard yet = treated as unknown)
+  regsPreStop: false,       // registers shown were read before this page's video stopped
+  refreshWhenIdle: false,  // read the registers once when the camera is idle again
+  startBusy: false,         // a video start is in progress (lease requested / waiting for getUserMedia)
+  applyBusy: false,         // an "apply light change" is in progress
+  regsAgeBase: null, regsAgeAt: 0, regsTs: null,   // age of the last full register read (ms at receipt, perf.now at receipt)
+  watchdogMs: null,
+};
+const logLines = [];
+
+// light command -> button id
+const CMD_BUTTONS = {
+  "cold-on-dim": "coldondim", "cold-on-bright": "coldonbright", "cold-pwm": "coldpwm", "cold-bright": "coldbright",
+  "off": "off", "warm-on-dim": "warmondim", "warm-on-bright": "warmonbright", "warm-pwm": "warmpwm",
+  "warm-bright": "warmbright", "warm-off": "warmoff", "ramp": "rstart",
+};
+const CMD_LABELS = {
+  "cold-on-dim": "Cold on (dim)", "cold-on-bright": "Cold on bright", "cold-pwm": "PWM mode", "cold-bright": "Bright mode",
+  "off": "Off", "warm-on-dim": "Warm on (dim)", "warm-on-bright": "Warm on bright", "warm-pwm": "Warm PWM mode",
+  "warm-bright": "Warm bright mode", "warm-off": "Warm off", "ramp": "Start ramp", "duty": "Duty (live)",
+};
+
+// ---------------------------------------------------------------- helpers
+
+function hex2(v) { return "0x" + v.toString(16).padStart(2, "0"); }
+function ts() {
+  const d = new Date(), p = (n, w) => String(n).padStart(w, "0");
+  return p(d.getHours(), 2) + ":" + p(d.getMinutes(), 2) + ":" + p(d.getSeconds(), 2) + "." + p(d.getMilliseconds(), 3);
+}
+function clampDuty(v) { return Math.max(1, Math.min(DUTY_MAX, v)); }
+
+function addLog(text, cls) {
+  const line = ts() + " " + text;
+  logLines.push(line);
+  const box = $("log");
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = line;
+  const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 5;
+  box.appendChild(div);
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+function showError(text) {
+  $("errtext").textContent = text;
+  $("error").style.display = "block";
+}
+function clearError() { $("error").style.display = "none"; }
+
+function setBusy(delta) {
+  state.busy += delta;
+  $("busy").style.visibility = state.busy > 0 ? "visible" : "hidden";
+}
+
+async function api(method, path, body, quiet) {
+  if (!quiet) setBusy(1);
+  try {
+    const opts = { method: method };
+    if (body !== undefined) {
+      opts.headers = { "Content-Type": "application/json" };
+      opts.body = JSON.stringify(body);
+    }
+    const r = await fetch(path, opts);
+    let data;
+    try { data = await r.json(); } catch (e) { data = { ok: false, error: "bad response (HTTP " + r.status + ")" }; }
+    return { status: r.status, data: data };
+  } catch (e) {
+    return { status: 0, data: { ok: false, error: "server unreachable: " + e } };
+  } finally {
+    if (!quiet) setBusy(-1);
+  }
+}
+
+// ---------------------------------------------------------------- registers
+
+function renderRegs() {
+  const box = $("regs");
+  box.textContent = "";
+  const add = (k, extra) => {
+    const v = state.regs[k];
+    const d = document.createElement("div");
+    d.className = "reg" + (extra ? " extra" : "");
+    if (v !== undefined && !extra && k in REST && v !== REST[k]) d.classList.add("diff");
+    if (state.changed[k]) d.classList.add("chg");
+    if (state.stale && !(k in state.fresh)) d.classList.add("stale");
+    d.title = v === undefined ? "" : (extra ? "read-only" : "rest " + (k in REST ? hex2(REST[k]) : "n/a"));
+    const n = document.createElement("span"); n.className = "n"; n.textContent = "0x" + k;
+    const val = document.createElement("span"); val.className = "v";
+    val.textContent = v === undefined ? "--" : hex2(v) + " (" + v + ")";
+    d.appendChild(n); d.appendChild(val);
+    box.appendChild(d);
+  };
+  MAIN.forEach((k) => add(k, false));
+  EXTRA.forEach((k) => add(k, true));
+  $("regnote").textContent = state.stale ? "other registers: from the last full read" : "";
+}
+
+function regsAgeMs() {
+  return state.regsAgeBase === null ? null : state.regsAgeBase + (performance.now() - state.regsAgeAt);
+}
+
+function fmtAge(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + " s";
+  if (s < 3600) return Math.floor(s / 60) + " min " + (s % 60) + " s";
+  return Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min";
+}
+
+function renderRegAge() {
+  const el = $("regage");
+  const age = regsAgeMs();
+  if (age === null) {
+    el.textContent = Object.keys(state.regs).length ? "last read: time not known" : "not read yet";
+    el.className = "";
+    return;
+  }
+  const blocked = lightBlocked() !== null;
+  el.textContent = (blocked ? "last known values, " : "values ") + "read " + fmtAge(age) + " ago" +
+    (state.regsTs ? " (at " + state.regsTs + ")" : "") + (blocked ? ". Not refreshed while the camera is in use." : "") +
+    (state.regsPreStop ? " Read before the video stopped; the camera normally switches the light off when video stops, so the light may be off now." : "");
+  el.className = blocked && age > 5000 ? "old" : "";
+}
+
+function noteRegAge(data) {
+  if (typeof data.regs_age_ms === "number") {
+    state.regsAgeBase = data.regs_age_ms;
+    state.regsAgeAt = performance.now();
+    state.regsTs = data.regs_ts || null;
+  }
+}
+
+// take the server's last-known registers (from /api/state or a refused /api/status) when they are newer than ours
+function adoptLastKnown(data) {
+  if (!data || !data.regs || typeof data.regs_age_ms !== "number") return;
+  const mine = regsAgeMs();
+  if (mine !== null && mine <= data.regs_age_ms + 50) return;
+  state.prev = state.regs;
+  state.regs = Object.assign({}, data.regs);
+  state.changed = {};
+  for (const k in state.regs) if (k in state.prev && state.prev[k] !== state.regs[k]) state.changed[k] = true;
+  state.stale = false;
+  state.fresh = {};
+  noteRegAge(data);
+  if (data.can && typeof data.can === "object") state.can = data.can;
+  renderRegs();
+}
+
+function updateRegs(data) {
+  if (!data.regs) return;
+  noteRegAge(data);
+  state.changed = {};
+  if (data.regs_full) {
+    state.prev = state.regs;
+    state.regs = Object.assign({}, data.regs);
+    state.stale = false;
+  } else {
+    state.prev = Object.assign({}, state.regs);
+    state.regs = Object.assign({}, state.regs, data.regs);
+    state.stale = true;
+  }
+  state.fresh = data.regs_full ? {} : data.regs;   // keys that came with this (partial) update
+  for (const k in state.regs) {
+    if (k in state.prev && state.prev[k] !== state.regs[k]) state.changed[k] = true;
+  }
+  renderRegs();
+}
+
+function updateHeader(data) {
+  if (data.mode !== undefined) $("mode").textContent = data.mode;
+  if (typeof data.channel === "string" || data.channel === null) {
+    state.channel = data.channel;
+    $("channel").textContent = data.channel === null ? "?" : data.channel;
+    $("dutychan").textContent = data.channel === "warm" ? "warm" : "cold";
+  }
+  if (data.blocks && typeof data.blocks === "object") {
+    ["cold", "warm"].forEach((k) => {
+      const b = data.blocks[k];
+      if (!b) return;
+      $(k + "blk").textContent = b.mode + (b.duty !== undefined && b.duty !== null ? ", duty " + b.duty + " (" + hex2(b.duty) + ")" : "") +
+        (b.block && b.block !== "button" ? " [" + b.block + "]" : "");
+    });
+  }
+  if (data.rest !== undefined && data.regs_full !== false) $("rest").textContent = String(data.rest);
+  if (data.duty !== undefined && data.duty !== null) $("curduty").textContent = data.duty + " (" + hex2(data.duty) + ")";
+  if (typeof data.block === "string") {
+    state.block = data.block;
+    $("blockval").textContent = data.block;
+  }
+  if (data.can && typeof data.can === "object") state.can = data.can;
+  if (data.stream_view) setView(data.stream_view);
+  renderBlockNote();
+  updateButtons();
+}
+
+// ---------------------------------------------------------------- timing / log summary
+
+function fmt(n) { return typeof n === "number" ? n.toFixed(1) : String(n); }
+
+function renderTiming(label, data) {
+  const box = $("timing");
+  box.textContent = "";
+  const head = document.createElement("div");
+  head.textContent = label + ": dur_ms " + (data.dur_ms === undefined ? "?" : fmt(data.dur_ms)) +
+    (data.req ? "  | requests " + data.req.n + ", slowest " + fmt(data.req.slowest_ms) + " ms (" + data.req.slowest + ")" : "");
+  box.appendChild(head);
+  const w = data.writes || [];
+  if (w.length) {
+    const t = document.createElement("table");
+    const cols = ["reg", "pre", "new", "rb", "path", "set_ms", "total_ms"];
+    const tr = document.createElement("tr");
+    cols.forEach((c) => { const th = document.createElement("th"); th.textContent = c; tr.appendChild(th); });
+    t.appendChild(tr);
+    w.forEach((x) => {
+      const r = document.createElement("tr");
+      cols.forEach((c) => {
+        const td = document.createElement("td");
+        let v = x[c];
+        if (v === null || v === undefined) v = "-";
+        else if (c === "set_ms" || c === "total_ms") v = fmt(v);
+        td.textContent = v;
+        r.appendChild(td);
+      });
+      if (x.ok === false) r.style.background = "#fdd";
+      t.appendChild(r);
+    });
+    box.appendChild(t);
+  } else {
+    const n = document.createElement("div"); n.textContent = "no writes"; box.appendChild(n);
+  }
+  $("rampsum").textContent = data.ramp ? "ramp: " + JSON.stringify(data.ramp) : "";
+}
+
+function writesBrief(data) {
+  return (data.writes || []).map((x) =>
+    x.reg + " " + x.pre + "->" + x.new +
+    (x.sent === false ? " NOT-SENT" : (x.rb === null || x.rb === undefined ? " rb=FAIL" : " rb" + x.rb)) +
+    " " + (x.path || "?")[0] + " set" + fmt(x.set_ms) + " tot" + fmt(x.total_ms) +
+    (x.error ? " err=" + x.error : "")).join("; ");
+}
+
+// ---------------------------------------------------------------- helper-down panel and block notice
+
+function describeDown() {
+  const ex = state.helperExit;
+  const f = ex && ex.fail ? ex.fail : null;
+  let title = "The helper is not running";
+  let text = "";
+  const detail = [];
+  if (f) {
+    detail.push("failed step: " + (f.step || "?") + "; request: " + (f.req || "?") +
+      (f.req_no !== undefined ? " (#" + f.req_no + ")" : "") + (f.ioreturn ? "; IOReturn " + f.ioreturn : "") +
+      (f.ms !== undefined ? "; " + fmt(f.ms) + " ms" : ""));
+  }
+  if (ex && ex.error) detail.push("helper error: " + ex.error);
+  if (ex && ex.light_left_as_is) {
+    title = "Helper stopped while video was running: light left as is";
+    text = "Video was running at shutdown, so the helper sent nothing to the camera: it did not switch the light off " +
+      "and did not restore anything (the light stays as it was). " +
+      (ex.off_skipped ? "(" + ex.off_skipped + ") " : "") +
+      "Stop the video (in every app), then press Reconnect.";
+  } else if (!ex && state.helperError) {
+    text = state.helperError;
+  } else if (!ex) {
+    text = "The helper stopped without reporting why (it probably crashed or was killed). The light state is unknown. " +
+      "Press Reconnect; if that fails, unplug and replug the camera first.";
+  } else if (ex.reason === "usb-error") {
+    title = "Camera not responding";
+    text = "The camera stopped responding. The light may have stayed on. Unplug the camera and plug it back in, then press Reconnect.";
+  } else if (ex.reason === "watchdog") {
+    // Only an old helper (lightlab-3 and earlier) exits for a slow request; since lightlab-4 a slow request that
+    // completes ends only that command and the helper keeps running (no panel).
+    title = "Helper stopped after a slow camera request (old helper build)";
+    const n = f && f.ms !== undefined ? fmt(f.ms) + " ms" : "?";
+    text = "A camera request took " + n + " but completed (the camera answered), so the camera is most likely fine. " +
+      "Light off " + (ex.off_ok === true ? "confirmed." : "not confirmed.") +
+      " Press Reconnect. Unplug and replug the camera only if Reconnect fails.";
+  } else if (ex.reason === "no-device") {
+    title = "Camera not found";
+    text = "The helper could not find the camera (no-device). Check that it is plugged in, then press Reconnect.";
+  } else if (ex.reason === "busy") {
+    title = "Camera is locked by another process";
+    text = "Another light lab helper, status or drive.py run holds the device lock (busy). Close it, then press Reconnect.";
+  } else if (ex.reason === "eof" || ex.reason === "quit" || ex.reason === "signal") {
+    text = "The helper ended (" + ex.reason + "). The light was switched off" + (ex.off_ok === true ? " (confirmed)" : " (not confirmed)") +
+      ". Press Reconnect.";
+  } else {
+    text = "The helper ended (" + ex.reason + "). Press Reconnect; if that fails, unplug and replug the camera first.";
+  }
+  return { title: title, text: text, detail: detail.join("\n") };
+}
+
+function renderDownPanel() {
+  const panel = $("downpanel");
+  if (state.helperRunning !== false) { panel.style.display = "none"; return; }
+  const d = describeDown();
+  $("downtitle").textContent = d.title;
+  $("downtext").textContent = d.text;
+  $("downdetail").textContent = d.detail;
+  panel.style.display = "block";
+}
+
+function renderBlockNote() {
+  const box = $("blocknote");
+  if (state.helperRunning !== true || (state.block !== "cold-boot" && state.block !== "other")) {
+    box.style.display = "none";
+    return;
+  }
+  if (state.block === "cold-boot") {
+    $("blocktext").textContent = "Camera was power-cycled: its light controller is not initialised, so light commands are refused. " +
+      "Tap the ring-light button through one full cycle back to off, then press Refresh. (believed, not yet tested)";
+  } else {
+    $("blocktext").textContent = "The light controller is in an unexpected state (block: other), so some light commands may be refused. " +
+      "Tap the ring-light button through one full cycle back to off, then press Refresh.";
+  }
+  box.style.display = "block";
+}
+
+function setHelperState(h) {
+  // h: {running, ready, exit, error} from /api/state, or a synthesized one
+  const was = state.helperRunning;
+  state.helperRunning = !!h.running;
+  state.helperReady = h.ready || null;
+  state.helperExit = h.exit || null;
+  state.helperError = h.error || null;
+  if (h.ready && typeof h.ready.watchdog_ms === "number") state.watchdogMs = h.ready.watchdog_ms;
+  if (h.ready && h.ready.block) state.block = h.ready.block;
+  if (!state.helperRunning) {
+    $("mode").textContent = "helper gone";
+    state.can = null;
+    pendingDuty = null;
+  }
+  if (was !== state.helperRunning) {
+    addLog(state.helperRunning ? "helper running" : "helper NOT running" + (state.helperExit ? " exit=" + JSON.stringify(state.helperExit) : ""),
+      state.helperRunning ? "evt" : "bad");
+  }
+  renderDownPanel();
+  renderBlockNote();
+  updateButtons();
+}
+
+// ---------------------------------------------------------------- button enable / reasons
+
+function ownVideo() { return state.streamIntent || !!state.stream || state.startBusy; }
+
+// null when the light may be controlled now (camera idle everywhere), else a short reason
+function lightBlocked() {
+  if (state.applyBusy) return "an Apply light change is running";
+  if (ownVideo()) return "this page's video is on or starting";
+  const v = state.view;
+  if (!v) return "camera state not known yet (waiting for the server)";
+  if (v.effective === "idle") return null;
+  if (v.effective === "settling") return "camera settling after video";
+  if (v.effective === "running") {
+    if (v.holder === "another app") return "another app is using the camera's video";
+    return "video is running in a light lab page";
+  }
+  return "it is not known whether the camera's video is running (" + (v.os_why || "no answer") + ")";
+}
+
+function cmdReason(cmd) {
+  // returns null when the command may be used now, else the reason text
+  if (state.helperRunning !== true) return state.helperRunning === null ? "waiting for the server" : "helper not running (use Reconnect)";
+  const b = lightBlocked();
+  if (b !== null) return "no light command while the camera's video is on or unknown: " + b;
+  if (!state.can) return "light state not read yet (press Refresh)";
+  if (!(cmd in state.can)) return null;
+  const c = state.can[cmd];
+  if (c !== null) return String(c);
+  return null;
+}
+
+function updateButtons() {
+  const blocked = lightBlocked() !== null;
+  const reasons = [];
+  for (const cmd in CMD_BUTTONS) {
+    const btn = $(CMD_BUTTONS[cmd]);
+    const r = cmdReason(cmd);
+    btn.disabled = r !== null;
+    btn.title = r !== null ? r : "";
+    if (r !== null && state.helperRunning === true && !blocked) reasons.push(CMD_LABELS[cmd] + ": " + r);
+  }
+  const live = state.helperRunning === true && !blocked && state.can && state.can.duty === null;
+  const dr = cmdReason("duty");
+  const box = $("reasons");
+  box.textContent = "";
+  reasons.forEach((t) => { const d = document.createElement("div"); d.textContent = t; box.appendChild(d); });
+  $("dutynote").textContent = blocked
+    ? "Duty controls are off while the camera's video is on or unknown."
+    : live
+      ? "PWM mode (" + (state.channel === "warm" ? "warm" : "cold") + " channel): the duty is written live."
+      : "Duty is not written live" + (dr ? " (" + dr + ")" : "") + "; the value is only used by Cold on (dim) / Warm on (dim).";
+  // reads and the sampler are device requests too: same rule. stop is always allowed (it only interrupts a ramp).
+  ["refresh", "sample", "blockrefresh"].forEach((id) => {
+    $(id).disabled = state.helperRunning !== true || blocked;
+    $(id).title = state.helperRunning !== true ? "helper not running" : (blocked ? "no request to the camera while its video is on or unknown: " + lightBlocked() : "");
+  });
+  $("rstop").disabled = state.helperRunning !== true;
+  ["slider", "dutynum", "how", "rfrom", "rto", "rms", "rstep", "sn"].forEach((id) => { $(id).disabled = blocked; });
+  document.querySelectorAll(".nudge").forEach((b) => { b.disabled = blocked; });
+  $("simcycle").disabled = state.helperRunning !== true || blocked;
+  $("simreplug").disabled = state.helperRunning === true;
+  $("vstart").disabled = !!state.stream || state.startBusy || state.applyBusy;
+  $("vstop").disabled = !state.stream || state.applyBusy;
+  $("applybox").style.display = (state.stream || state.applyBusy) ? "block" : "none";
+  $("apgo").disabled = state.applyBusy || state.helperRunning !== true;
+  renderBlackout();
+  renderRegAge();
+}
+
+function renderBlackout() {
+  const b = lightBlocked();
+  const box = $("blackout");
+  if (b === null || state.applyBusy) {
+    box.style.display = state.applyBusy ? "block" : "none";
+    if (state.applyBusy) {
+      $("blackouttitle").textContent = "Applying a light change";
+      $("blackouttext").textContent = "The video is stopped and the change is being sent; the controls stay off until it is done.";
+      $("blackoutwhy").textContent = "";
+    }
+    return;
+  }
+  const v = state.view || {};
+  let who;
+  let todo;
+  if (!ownVideo() && v.effective === "settling") {
+    const left = typeof v.settle_left_ms === "number" ? " (" + (v.settle_left_ms / 1000).toFixed(1) + " s to go)" : "";
+    $("blackouttitle").textContent = "Light controls are off: camera settling after video" + left + ".";
+    $("blackouttext").textContent =
+      "Right after a video stream stops the camera answers slowly for a moment (it switches the light off then), so nothing is sent to it " +
+      "until it has been idle for " + (v.settle_s || 2) + " s. The controls come back by themselves; the registers are read once then.";
+    $("blackoutwhy").textContent = "Reason from the server: " + (v.why || "");
+    box.style.display = "block";
+    return;
+  }
+  if (ownVideo()) {
+    who = "this page's video is on";
+    todo = "To change the light, use \"Apply light change\" in the Video box: it stops the video first, waits until the camera is idle, sends the change, and restarts the video only if you tick the box.";
+  } else if (v.effective === "running" && v.holder === "another app") {
+    who = "another app is using the camera";
+    todo = "Close the other app's video (or stop its use of the camera). The controls come back by themselves once the camera is idle. Nothing is sent to the camera in the meantime.";
+  } else if (v.effective === "running") {
+    who = "video is running in a light lab page";
+    todo = "Stop the video in that page (it is not this one). The controls come back by themselves once the camera is idle.";
+  } else {
+    who = "it is not known whether the camera's video is running";
+    todo = "The OS did not say, so this counts as running. If nothing is using the camera, wait a few seconds; if this stays, check that the server's OS watcher works (see the line below).";
+  }
+  $("blackouttitle").textContent = "Light controls are off: " + who + ".";
+  $("blackouttext").textContent =
+    "The camera has hung twice (it stopped answering until it was unplugged and replugged) when it was sent light requests while video was running. " +
+    "So nothing at all is sent to it while video runs in any app, or while that is unknown. " + todo;
+  $("blackoutwhy").textContent = "Reason from the server: " + (v.why || "no answer yet");
+  box.style.display = "block";
+}
+
+function renderStreamLine() {
+  const v = state.view;
+  const line = $("streamline");
+  if (!v) {
+    line.className = "st-unknown";
+    $("streamstate").textContent = "unknown (no answer from the server yet)";
+    $("streamwhy").textContent = "";
+    $("streamdetail").textContent = "";
+    return;
+  }
+  line.className = "st-" + (v.effective === "idle" ? "stopped" : v.effective);
+  $("streamstate").textContent = v.effective === "settling" ? "camera settling after video" :
+    v.effective + (v.effective === "idle" ? "" : " (" + v.holder + ")");
+  $("streamwhy").textContent = v.why || "";
+  $("streamdetail").textContent = "OS: " + v.os + (v.os_age_ms !== null && v.os_age_ms !== undefined ? " (" + v.os_age_ms + " ms ago)" : "") +
+    " | pages: " + v.page + " | " + (v.os_why || "");
+}
+
+let lastEffective = null;
+let idleRefreshTimer = null;
+
+function setView(v) {
+  if (!v || typeof v !== "object" || !v.effective) return;
+  state.view = v;
+  if (lastEffective !== v.effective) {
+    addLog("camera video: " + (lastEffective || "?") + " -> " + v.effective + " (" + (v.why || "") + ")", "evt");
+    const was = lastEffective;
+    lastEffective = v.effective;
+    if (v.effective === "idle" && was !== null) state.refreshWhenIdle = true;
+  }
+  renderStreamLine();
+  updateButtons();
+  if (v.effective === "idle" && state.refreshWhenIdle) scheduleIdleRefresh();
+}
+
+// the camera became idle again (and has settled: the server only says idle after its settle period): read the
+// registers once. Round 13: this is the helper's `after-video` command: a status read that, after a video the helper
+// saw, expects the firmware to have switched the light off at the stream stop and puts the cold block back to rest
+// (0x2c83 03->00, 0x2c8a -> 0x42; approved writes) as a normal step. The flag stays set until that read has been made,
+// so a read that is skipped because something else was busy is retried on the next poll.
+function scheduleIdleRefresh() {
+  if (idleRefreshTimer) return;
+  idleRefreshTimer = setTimeout(async () => {
+    idleRefreshTimer = null;
+    if (state.helperRunning !== true || lightBlocked() !== null || state.busy > 0) return;
+    state.refreshWhenIdle = false;
+    await run("after video (camera idle again)", "POST", "/api/after-video");
+  }, 400);
+}
+
+function applySnapshot(snap) {
+  if (!snap || snap.ok !== true) return;
+  if (snap.stream) setView(snap.stream);
+  adoptLastKnown(snap);
+  state.sim = !!snap.sim;
+  $("simbox").style.display = state.sim ? "block" : "none";
+  if (snap.log_file) $("logfile").textContent = snap.log_file;
+  const b = $("simbadge");
+  b.textContent = snap.sim ? "SIM" : "REAL DEVICE";
+  b.className = "badge " + (snap.sim ? "sim" : "real");
+  if (snap.helper) {
+    const wasRunning = state.helperRunning;
+    setHelperState(snap.helper);
+    if (wasRunning === false && state.helperRunning === true) run("status", "GET", "/api/status");
+  }
+  renderStreamLine();
+  updateButtons();
+}
+
+async function refreshState() {
+  const r = await api("GET", "/api/state", undefined, true);
+  if (r.status === 200) applySnapshot(r.data);
+  return r;
+}
+
+// ---------------------------------------------------------------- running commands
+
+function showRefusal(text) { $("refusal").textContent = text || ""; }
+
+// label: text for the log, e.g. "duty 30 (fast)". Returns the response data.
+async function run(label, method, path, body) {
+  const res = await api(method, path, body);
+  const data = res.data;
+  if (res.status === 503) {
+    addLog(label + " -> ERROR " + (data.error || "helper not running") + (data.exit ? " exit=" + JSON.stringify(data.exit) : ""), "bad");
+    setHelperState({ running: false, ready: state.helperReady, exit: data.exit || null, error: data.exit ? null : data.error });
+    return data;
+  }
+  if (res.status === 409 && data.refused) {
+    // the server's own refusal (stream blackout): nothing was sent to the camera. Not a crash.
+    if (data.stream) setView(data.stream);
+    adoptLastKnown(data);       // a refused status still carries the last known registers
+    addLog(label + " -> REFUSED by the server, nothing sent: " + (data.error || ""), "bad");
+    showRefusal(label + ": not sent. " + (data.error || ""));
+    return data;
+  }
+  if (res.status !== 200 || (data.ok === undefined && data.error)) {
+    showError(label + ": " + (data.error || "HTTP " + res.status));
+    addLog(label + " -> ERROR HTTP " + res.status + " " + (data.error || ""), "bad");
+    return data;
+  }
+  return showResponse(label, data);
+}
+
+// shows one helper response (also used for the results of /api/apply)
+async function showResponse(label, data) {
+  if (data.regs && data.regs_fresh !== false && !data.refused) state.regsPreStop = false;
+  updateRegs(data);
+  updateHeader(data);
+  renderTiming(label, data);
+  const verdict = data.refused ? "REFUSED" : (data.ok ? "ok" : (data.slow_abort ? "STOPPED (slow camera)" : "FAILED"));
+  const parts = [label + " -> " + verdict];
+  if (data.error) parts.push("error=" + data.error);
+  if (data.msg) parts.push(data.msg);
+  if (data.mode !== undefined) parts.push("mode=" + data.mode);
+  if (data.duty !== undefined && data.duty !== null) parts.push("duty=" + data.duty);
+  if (data.dur_ms !== undefined) parts.push(fmt(data.dur_ms) + "ms");
+  if (data.stream_abort) parts.push("STREAM-ABORT (video started during the command; light left as is)");
+  if (data.slow_abort) parts.push("SLOW (a request completed slowly: command stopped, nothing more sent; helper still running)");
+  if (data.settle_wait_ms) parts.push("waited " + fmt(data.settle_wait_ms) + "ms for the camera to settle");
+  if (data.regs_fresh === false) parts.push("regs not fresh");
+  if (data.off_ran) parts.push("OFF-RAN");
+  if (data.off_error) parts.push("off_error=" + data.off_error);
+  if (data.fail) parts.push("fail=" + JSON.stringify(data.fail));
+  if (data.off_fail) parts.push("off_fail=" + JSON.stringify(data.off_fail));
+  if (data.ramp) parts.push("ramp=" + data.ramp.result + " last=" + data.ramp.last + " sent=" + data.ramp.sent + "/" + data.ramp.n);
+  if (data.sample) parts.push("pwm-out high " + (data.sample.bit_frac[3] * 100).toFixed(1) + "% of " + data.sample.n +
+    " samples (" + fmt(data.sample.ms) + "ms) values=" + JSON.stringify(data.sample.values));
+  const wb = writesBrief(data);
+  if (wb) parts.push("[" + wb + "]");
+  addLog(parts.join(" | "), (data.ok && !data.refused) ? "" : "bad");
+  if (data.refused) {
+    showRefusal(label + ": refused by the helper: " + (data.error || data.msg || ""));
+  } else if (data.slow_abort) {
+    // not a failure of the camera: the request completed, only slowly. The helper keeps running; try again shortly.
+    showRefusal(label + ": stopped early, the camera answered slowly (" + (data.slow ? fmt(data.slow.ms) + " ms" : "?") +
+      "). Nothing more was sent; the light was left as it is and the registers shown are the last known ones. " +
+      "The helper is still running: try again in a moment.");
+  } else if (!data.ok) {
+    showRefusal("");
+    showError(label + ": failed: " + (data.error || data.msg || ""));
+  } else {
+    showRefusal("");
+    clearError();
+  }
+  if (typeof data.error === "string" && data.error.indexOf("usb-error") === 0) {
+    // the helper exits right after such a response; fetch its exit line and show the panel
+    await new Promise((r) => setTimeout(r, 400));
+    await refreshState();
+  }
+  return data;
+}
+
+function currentDuty() { return clampDuty(parseInt($("dutynum").value, 10) || 1); }
+
+// ---- live duty writes: at most one in flight, at most one per 100 ms, latest value wins
+
+let pendingDuty = null;
+let dutyBusy = false;
+let lastDutySent = 0;
+
+function liveDutyAllowed() {
+  return state.helperRunning === true && lightBlocked() === null && state.can && state.can.duty === null;
+}
+
+async function pumpDuty() {
+  if (dutyBusy) return;
+  dutyBusy = true;
+  try {
+    while (pendingDuty !== null) {
+      const wait = lastDutySent + DUTY_MIN_INTERVAL_MS - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      if (pendingDuty === null) break;
+      const duty = pendingDuty;
+      pendingDuty = null;
+      if (!liveDutyAllowed()) break;
+      const how = $("how").value;
+      lastDutySent = Date.now();   // start-to-start spacing: at most ~10 writes/s, never two in flight
+      await run("duty " + duty + " (" + how + ")", "POST", "/api/duty", { duty: duty, how: how });
+    }
+  } finally {
+    dutyBusy = false;
+  }
+}
+
+function setDuty(v, send) {
+  v = clampDuty(v);
+  $("slider").value = v;
+  $("dutynum").value = v;
+  $("dutyval").textContent = v + " (" + hex2(v) + ")";
+  if (send && liveDutyAllowed()) {
+    pendingDuty = v;
+    pumpDuty();
+  }
+}
+
+function simple(btn, label, path) {
+  $(btn).addEventListener("click", () => run(label, "POST", path));
+}
+
+// ---------------------------------------------------------------- ramp
+
+function startRampPoll() {
+  stopRampPoll();
+  state.rampPoll = setInterval(async () => {
+    const r = await fetch("/api/progress").then((x) => x.json()).catch(() => null);
+    if (!r || !r.progress) return;
+    const p = r.progress;
+    $("rprog").textContent = "duty " + p.duty + " step " + p.step + "/" + p.of;
+  }, 200);
+}
+function stopRampPoll() {
+  if (state.rampPoll) clearInterval(state.rampPoll);
+  state.rampPoll = null;
+}
+
+async function startRamp() {
+  if (lightBlocked() !== null) { showError("ramp: not available while the camera's video is on or unknown"); return; }
+  const num = (id) => parseInt($(id).value, 10);
+  const body = { from: num("rfrom"), to: num("rto"), ms: num("rms"), step: num("rstep") };
+  for (const k in body) {
+    if (!Number.isInteger(body[k])) { showError("ramp: '" + k + "' is not a number"); return; }
+  }
+  pendingDuty = null;
+  $("rprog").textContent = "ramp running...";
+  startRampPoll();
+  const data = await run("ramp " + body.from + ".." + body.to + " " + body.ms + "ms step " + body.step, "POST", "/api/ramp", body);
+  stopRampPoll();
+  $("rprog").textContent = data && data.ramp ? "ramp " + data.ramp.result + ", last duty " + data.ramp.last : "";
+}
+
+// ---------------------------------------------------------------- notes and events
+
+async function postText(path, text) {
+  return api("POST", path, { text: text });
+}
+
+async function addNote() {
+  const t = $("note").value.trim();
+  if (!t) return;
+  $("note").value = "";
+  addLog("NOTE: " + t, "note");
+  const r = await postText("/api/note", t);
+  if (r.status !== 200) showError("note not logged on the server: " + (r.data.error || r.status));
+}
+
+async function copyLog() {
+  const text = logLines.join("\n") + "\n";
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copystat").textContent = "copied";
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+    document.body.removeChild(ta);
+    $("copystat").textContent = ok ? "copied" : "copy failed";
+  }
+  setTimeout(() => { $("copystat").textContent = ""; }, 2000);
+}
+
+// ---------------------------------------------------------------- stream reporting
+
+const PAGE_ID = (() => {
+  const chars = "0123456789abcdefghijklmnopqrstuvwxyz";
+  const a = new Uint8Array(10);
+  crypto.getRandomValues(a);
+  let s = "p-";
+  a.forEach((b) => { s += chars[b % chars.length]; });
+  return s;
+})();
+
+let lastRequested = null;
+
+function streamTrack() {
+  return state.stream ? state.stream.getVideoTracks()[0] || null : null;
+}
+
+function streamReportBody(reason, forceState) {
+  const track = streamTrack();
+  // streamIntent is true from the moment Start is pressed (before getUserMedia resolves) until the tracks are stopped
+  const running = forceState ? forceState === "running" : state.streamIntent;
+  const body = { page: PAGE_ID, state: running ? "running" : "stopped", reason: reason };
+  if (track && running) {
+    try { body.settings = Object.assign({ label: track.label }, track.getSettings()); } catch (e) { /* none */ }
+  }
+  if (lastRequested && running) body.requested = lastRequested;
+  return body;
+}
+
+function beacon(reason, forceState) {
+  if (state.startBusy && !state.streamIntent && !forceState) return false;   // never overwrite the starting lease
+  const body = streamReportBody(reason, forceState);
+  try {
+    return navigator.sendBeacon("/api/stream", new Blob([JSON.stringify(body)], { type: "application/json" }));
+  } catch (e) {
+    return false;
+  }
+}
+
+async function reportStream(reason, forceState, quiet) {
+  const r = await api("POST", "/api/stream", streamReportBody(reason, forceState), quiet);
+  if (r.status === 200) applySnapshot(r.data);
+  else if (r.status === 0) {
+    $("streamwhy").textContent = "server unreachable";
+  }
+  return r;
+}
+
+// ---------------------------------------------------------------- video
+
+let camChosen = false;
+
+async function refreshCameras() {
+  let devs = [];
+  try { devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) { return; }
+  const sel = $("cam");
+  const keep = sel.value;
+  sel.textContent = "";
+  const cams = devs.filter((d) => d.kind === "videoinput");
+  cams.forEach((d, i) => {
+    const o = document.createElement("option");
+    o.value = d.deviceId;
+    o.textContent = d.label || ("camera " + (i + 1));
+    sel.appendChild(o);
+  });
+  if (!cams.length) {
+    const o = document.createElement("option"); o.value = ""; o.textContent = "(no camera found)"; sel.appendChild(o);
+  }
+  const g910 = cams.find((d) => /G910|GUSGU/i.test(d.label));
+  if (keep && cams.some((d) => d.deviceId === keep)) sel.value = keep;
+  else if (g910 && !camChosen) sel.value = g910.deviceId;
+}
+
+// No camera request is made after a video event: while video runs nothing may be sent, and after it stops the
+// registers are read once, when the server says the camera is idle again (scheduleIdleRefresh).
+async function afterVideoEvent(text) {
+  await postText("/api/event", text);
+  addLog("EVENT: " + text, "evt");
+}
+
+function stopTracks() {
+  state.regsPreStop = true;   // the readout is now "read before the video stopped" until the next fresh read
+  if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+  state.stream = null;
+  state.streamIntent = false;
+  $("video").srcObject = null;
+  $("vinfo").textContent = "";
+}
+
+function streamGone(reason, text) {
+  if (!state.stream) return;
+  stopTracks();
+  state.refreshWhenIdle = true;
+  updateButtons();
+  return reportStream(reason, "stopped").then(() => afterVideoEvent(text));
+}
+
+// Ask the server for the starting lease. It is refused while a command (e.g. a ramp) or an apply is in flight:
+// then send one stop (it only interrupts a ramp) and retry for a few seconds. Returns true when the lease is held.
+async function acquireLease() {
+  const deadline = Date.now() + 12000;
+  let stopSent = false;
+  for (;;) {
+    const r = await api("POST", "/api/stream", { page: PAGE_ID, state: "starting", reason: "start" }, true);
+    if (r.status === 200) { applySnapshot(r.data); return true; }
+    if (r.status === 409 && r.data.retry && Date.now() < deadline) {
+      if (r.data.reason === "command-in-flight" && !stopSent) {
+        stopSent = true;
+        addLog("video start waits for a running light command; sending stop", "evt");
+        await api("POST", "/api/stop", undefined, true);
+      }
+      await new Promise((x) => setTimeout(x, 400));
+      continue;
+    }
+    showError("video not started: " + (r.data.error || "HTTP " + r.status));
+    addLog("video start refused by the server: " + (r.data.error || r.status), "bad");
+    return false;
+  }
+}
+
+async function startStream() {
+  if (state.stream || state.startBusy) return false;
+  state.startBusy = true;
+  pendingDuty = null;
+  updateButtons();
+  try {
+    const [w, h] = $("res").value.split("x").map(Number);
+    const video = { width: { ideal: w }, height: { ideal: h } };
+    if ($("cam").value) video.deviceId = { exact: $("cam").value };
+    lastRequested = { video: { width: { ideal: w }, height: { ideal: h }, deviceId: $("cam").value ? "exact" : "default" } };
+    // 1. lease: the server confirms no light command is in flight and will send none from now on.
+    if (!(await acquireLease())) return false;
+    // 2. report "running" BEFORE asking for the camera: opening it is what starts the stream.
+    state.streamIntent = true;
+    await reportStream("start", "running");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: video, audio: false });
+    } catch (e) {
+      state.streamIntent = false;
+      showError("getUserMedia failed: " + e);
+      await reportStream("start-failed", "stopped");
+      await afterVideoEvent("stream start failed: " + e);
+      return false;
+    }
+    state.stream = stream;
+    $("video").srcObject = stream;
+    const track = stream.getVideoTracks()[0];
+    track.addEventListener("ended", () => streamGone("track-ended", "stream track ended"));
+    track.addEventListener("mute", () => reportStream("track-mute"));
+    track.addEventListener("unmute", () => reportStream("track-unmute"));
+    const s = track.getSettings();
+    $("vinfo").textContent = track.label + " " + s.width + "x" + s.height + (s.frameRate ? " @" + Math.round(s.frameRate) + "fps" : "");
+    await reportStream("start");   // now with the track's settings
+    await refreshCameras();
+    await afterVideoEvent("stream started: " + track.label + " " + s.width + "x" + s.height);
+    return true;
+  } finally {
+    state.startBusy = false;
+    updateButtons();
+  }
+}
+
+async function stopStream() {
+  if (!state.stream) return;
+  await streamGone("stop-button", "stream stopped");
+}
+
+// ---------------------------------------------------------------- apply light change (video on)
+
+function applySteps(labels) {
+  const ol = $("applysteps");
+  ol.textContent = "";
+  return labels.map((t) => { const li = document.createElement("li"); li.textContent = t; ol.appendChild(li); return li; });
+}
+function mark(li, cls, text) { li.className = cls; if (text) li.textContent = text; }
+
+function applyPlan() {
+  // -> { cmds, label } or { error }
+  const t = $("aptarget").value;
+  let cmds, label;
+  if (t === "off") { cmds = [["off"]]; label = "off"; }
+  else if (t === "dim") {
+    const d = clampDuty(parseInt($("apduty").value, 10) || 1);
+    $("apduty").value = d;
+    cmds = [["cold-on-dim", d]]; label = "cold on, dim at duty " + d;
+  }
+  else if (t === "bright") { cmds = [["cold-on-bright"]]; label = "cold on, bright"; }
+  else if (t === "warmdim") {
+    const d = clampDuty(parseInt($("apduty").value, 10) || 1);
+    $("apduty").value = d;
+    cmds = [["warm-on-dim", d]]; label = "warm on, dim at duty " + d;
+  }
+  else { cmds = [["warm-on-bright"]]; label = "warm on, bright"; }
+  // The `can` entries are from before the video stopped and are stale (the camera normally switches the light off when
+  // video stops), so they are NOT used here: the helper decides. An "already ..." command answers ok with no writes.
+  // All five targets work from OFF.
+  return { cmds: cmds, label: label };
+}
+
+async function applyLight() {
+  if (state.applyBusy || !state.stream) return;
+  $("apmsg").textContent = "";
+  const plan = applyPlan();
+  if (plan.error) { $("apmsg").textContent = plan.error; addLog("apply: " + plan.error, "bad"); return; }
+  const restart = $("aprestart").checked;
+  const waitMs = 8000;
+  state.applyBusy = true;
+  pendingDuty = null;
+  updateButtons();
+  const li = applySteps([
+    "Stop this page's video",
+    "Tell the server the video is stopped",
+    "Wait for the camera to go idle (up to " + (waitMs / 1000) + " s), then send: " + plan.label,
+    "Result",
+    restart ? "Restart video (you ticked it)" : "Video stays off (restart not ticked)",
+  ]);
+  addLog("APPLY: " + plan.label + (restart ? ", restart video afterwards" : ", no restart"), "evt");
+  let ok = false;
+  try {
+    mark(li[0], "active");
+    stopTracks();
+    state.refreshWhenIdle = false;
+    mark(li[0], "done");
+    mark(li[1], "active");
+    await reportStream("apply-stop", "stopped");
+    mark(li[1], "done");
+    mark(li[2], "active");
+    const res = await api("POST", "/api/apply", { cmds: plan.cmds, wait_ms: waitMs });
+    const d = res.data;
+    if (d.stream) setView(d.stream);
+    if (res.status === 409 || (res.status !== 200 && res.status !== 503)) {
+      mark(li[2], "fail", "Nothing was sent: " + (d.error || "HTTP " + res.status));
+      mark(li[3], "fail", "Not applied. If another app is using the camera, close its video and try again.");
+      $("apmsg").textContent = "Not applied: " + (d.error || res.status);
+      addLog("apply -> NOT SENT: " + (d.error || res.status), "bad");
+    } else {
+      mark(li[2], "done", "Camera idle after " + (d.waited_ms !== undefined ? d.waited_ms + " ms" : "?") + "; sent: " + plan.label);
+      for (const r of (d.results || [])) await showResponse("apply " + (r.cmd || plan.cmds[0][0]), r);
+      if (res.status === 503) {
+        setHelperState({ running: false, ready: state.helperReady, exit: d.exit || null, error: d.exit ? null : d.error });
+      }
+      ok = res.status === 200 && d.ok === true;
+      const last = (d.results || [])[(d.results || []).length - 1] || {};
+      mark(li[3], ok ? "done" : "fail", ok ? "Applied: mode " + (last.mode || "?") + (last.duty !== undefined && last.duty !== null ? ", duty " + last.duty : "")
+        : "Failed: " + (last.error || d.error || "helper not running") + (last.stream_abort ? " (video started during the command; light left as is)" : ""));
+      $("apmsg").textContent = ok ? "Applied." : "Not applied: " + (last.error || d.error || "");
+      addLog("apply -> " + (ok ? "ok" : "FAILED") + " " + JSON.stringify((d.results || []).map((r) => r.msg || r.error || r.ok)), ok ? "" : "bad");
+    }
+    if (ok && restart) {
+      mark(li[4], "active");
+      const started = await startStream();
+      mark(li[4], started ? "done" : "fail", started ? "Video restarted. Registers stay at the last known values while it runs."
+        : "Video did not restart (see the error).");
+    } else if (ok) {
+      mark(li[4], "done");
+    } else {
+      mark(li[4], "fail", "Video stays off (the apply did not succeed; it is never restarted automatically after a failure).");
+    }
+  } finally {
+    state.applyBusy = false;
+    updateButtons();
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  beacon(document.hidden ? "hidden" : "visible");
+});
+window.addEventListener("pagehide", () => {
+  if (state.stream) {
+    state.stream.getTracks().forEach((t) => t.stop());
+    state.stream = null;
+  }
+  state.streamIntent = false;
+  beacon("pagehide", "stopped");
+});
+
+// ---------------------------------------------------------------- wiring
+
+function wire() {
+  simple("coldonbright", "cold-on-bright", "/api/cold-on-bright");
+  simple("coldpwm", "cold-pwm", "/api/cold-pwm");
+  simple("coldbright", "cold-bright", "/api/cold-bright");
+  simple("off", "off", "/api/off");
+  simple("warmonbright", "warm-on-bright", "/api/warm-on-bright");
+  simple("warmpwm", "warm-pwm", "/api/warm-pwm");
+  simple("warmbright", "warm-bright", "/api/warm-bright");
+  simple("warmoff", "warm-off", "/api/warm-off");
+  simple("rstop", "stop", "/api/stop");
+  $("warmondim").addEventListener("click", () => {
+    const d = currentDuty();
+    run("warm-on-dim " + d, "POST", "/api/warm-on-dim", { duty: d });
+  });
+  $("coldondim").addEventListener("click", () => {
+    const d = currentDuty();
+    run("cold-on-dim " + d, "POST", "/api/cold-on-dim", { duty: d });
+  });
+  $("refresh").addEventListener("click", () => run("status", "GET", "/api/status"));
+  $("blockrefresh").addEventListener("click", () => run("status", "GET", "/api/status"));
+  $("rstart").addEventListener("click", startRamp);
+  $("sample").addEventListener("click", async () => {
+    const n = Math.max(1, Math.min(5000, parseInt($("sn").value, 10) || 500));
+    $("sres").textContent = "sampling...";
+    const data = await run("sample " + n, "POST", "/api/sample", { n: n });
+    $("sres").textContent = data && data.sample
+      ? "bit 3 high " + (data.sample.bit_frac[3] * 100).toFixed(1) + "% at duty " + data.duty + " (mode " + data.mode + ")" : "";
+  });
+
+  $("slider").addEventListener("input", () => setDuty(parseInt($("slider").value, 10), true));
+  $("slider").addEventListener("change", () => setDuty(parseInt($("slider").value, 10), true));
+  $("dutynum").addEventListener("change", () => setDuty(parseInt($("dutynum").value, 10) || 1, true));
+  document.querySelectorAll(".nudge").forEach((b) =>
+    b.addEventListener("click", () => setDuty(currentDuty() + parseInt(b.dataset.d, 10), true)));
+
+  $("vstart").addEventListener("click", () => startStream());
+  $("vstop").addEventListener("click", stopStream);
+  $("apgo").addEventListener("click", applyLight);
+  $("aptarget").addEventListener("change", () => { $("apduty").style.display = ["dim", "warmdim"].includes($("aptarget").value) ? "" : "none"; });
+  document.querySelectorAll(".simos").forEach((b) => b.addEventListener("click", async () => {
+    const r = await api("POST", "/api/sim/os-stream", { state: b.dataset.s });
+    addLog("sim: another app's video -> " + b.dataset.s + (r.data.ok ? "" : " ERROR " + (r.data.error || r.status)), r.data.ok ? "evt" : "bad");
+    await refreshState();
+  }));
+  $("cam").addEventListener("change", () => { camChosen = true; });
+
+  $("addnote").addEventListener("click", addNote);
+  $("note").addEventListener("keydown", (e) => { if (e.key === "Enter") addNote(); });
+  $("copylog").addEventListener("click", copyLog);
+  $("errclose").addEventListener("click", clearError);
+
+  $("reconnect").addEventListener("click", async () => {
+    $("reconnect").disabled = true;
+    $("reconnectmsg").textContent = "reconnecting...";
+    const r = await api("POST", "/api/restart-helper");
+    $("reconnect").disabled = false;
+    if (r.status === 200) {
+      $("reconnectmsg").textContent = "";
+      addLog("helper restarted", "evt");
+      clearError();
+      await refreshState();
+      await loadInfo();
+      if (lightBlocked() === null) await run("status", "GET", "/api/status");
+    } else {
+      addLog("reconnect -> ERROR " + (r.data.error || r.status), "bad");
+      $("reconnectmsg").textContent = "Reconnect failed: " + (r.data.error || ("HTTP " + r.status));
+      await refreshState();   // shows the new exit line / error in the panel
+    }
+  });
+
+  $("simcycle").addEventListener("click", () => run("sim button cycle", "POST", "/api/sim/button-cycle"));
+  $("simreplug").addEventListener("click", async () => {
+    const r = await api("POST", "/api/sim/replug");
+    addLog("sim replug -> " + (r.data.ok ? "ok" : "ERROR " + (r.data.error || r.status)) + (r.data.msg ? " " + r.data.msg : ""), r.data.ok ? "evt" : "bad");
+    if (!r.data.ok) showError("sim replug: " + (r.data.error || r.status));
+  });
+}
+
+async function loadInfo() {
+  const res = await api("GET", "/api/info");
+  const d = res.data;
+  if (res.status === 200 && d.server) {
+    $("logfile").textContent = d.server.log_file;
+    const b = $("simbadge");
+    b.textContent = d.server.sim ? "SIM" : "REAL DEVICE";
+    b.className = "badge " + (d.server.sim ? "sim" : "real");
+    if (d.info && d.info.rest && typeof d.info.rest === "object") { REST = d.info.rest; renderRegs(); }
+    if (d.info && typeof d.info.watchdog_ms === "number") state.watchdogMs = d.info.watchdog_ms;
+    updateHeader(d);
+    addLog("info: version " + (d.info && d.info.version) + " sim=" + (d.info && d.info.sim) +
+      " duty_max=" + (d.info && d.info.duty_max) + " watchdog_ms=" + (d.info && d.info.watchdog_ms));
+  } else if (res.status !== 503) {
+    showError("info failed: " + (d.error || res.status));
+  }
+}
+
+async function init() {
+  setDuty(30, false);
+  renderRegs();
+  renderStreamLine();
+  updateButtons();
+  wire();
+  refreshCameras();
+  await reportStream("page-load", "stopped");     // also fills in the helper / stream view
+  await refreshState();
+  if (state.helperRunning) {
+    await loadInfo();
+    // one status read at page load, only if the camera is idle; otherwise the server's last known values are shown
+    if (lightBlocked() === null) await run("status", "GET", "/api/status");
+  }
+  setInterval(() => { if (!state.startBusy) reportStream("heartbeat", undefined, true); }, HEARTBEAT_MS);
+  setInterval(() => { refreshState(); }, 1000);     // the OS state changes without this page doing anything
+  setInterval(renderRegAge, 1000);
+}
+
+init();
+</script>
+</body>
+</html>

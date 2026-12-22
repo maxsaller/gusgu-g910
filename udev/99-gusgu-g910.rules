@@ -1,0 +1,9 @@
+# GUSGU G910 webcam (USB 1bcf:2cb4): keep USB runtime autosuspend off (power/control=on), so the ring-light
+# button works and a lit light stays lit while the camera is idle. Installed as /etc/udev/rules.d/99-gusgu-g910.rules.
+#
+# 1) The device's own add event (replug, and the coldplug replay at boot).
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="1bcf", ATTR{idProduct}=="2cb4", TEST=="power/control", ATTR{power/control}="on"
+# 2) Every driver bind on one of the device's interfaces. uvcvideo's probe calls usb_enable_autosuspend(), which sets
+#    power/control back to auto; at boot that probe runs after rule 1 (the module is loaded by the interfaces' add
+#    events), so rule 1 alone does not hold. The bind event is sent after the probe has returned, so this runs last.
+ACTION=="bind", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTRS{idVendor}=="1bcf", ATTRS{idProduct}=="2cb4", RUN+="/bin/sh -c 'echo on > /sys%p/../power/control'"
